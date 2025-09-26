@@ -2,9 +2,13 @@ package services
 
 import (
 	"context"
-	"errors"
+
 	"paynau-backend/internal/application/repositories"
 	"paynau-backend/internal/domain/entities"
+	"paynau-backend/internal/domain/errors"
+	"paynau-backend/internal/domain/validation"
+
+	"gorm.io/gorm"
 )
 
 // ProductService define los casos de uso para productos
@@ -31,77 +35,110 @@ func NewProductService(productRepo repositories.ProductRepository) ProductServic
 
 // CreateProduct crea un nuevo producto con validaciones de negocio
 func (s *productService) CreateProduct(ctx context.Context, product *entities.Product) error {
-	// Validaciones de negocio
-	if product.Nombre == "" {
-		return errors.New("el nombre del producto es requerido")
-	}
-	if product.Precio <= 0 {
-		return errors.New("el precio debe ser mayor a 0")
-	}
-	if product.Stock < 0 {
-		return errors.New("el stock no puede ser negativo")
+	// Validar datos del producto
+	if validationErrors := validation.ValidateProduct(product); validation.HasValidationErrors(validationErrors) {
+		// Retornar el primer error de validación
+		return validationErrors[0]
 	}
 
-	return s.productRepo.Create(ctx, product)
+	// Intentar crear el producto
+	if err := s.productRepo.Create(ctx, product); err != nil {
+		return errors.NewInternalError("Error al crear producto", err.Error())
+	}
+
+	return nil
 }
 
 // GetProductByID obtiene un producto por su ID
 func (s *productService) GetProductByID(ctx context.Context, id uint) (*entities.Product, error) {
-	if id == 0 {
-		return nil, errors.New("ID de producto inválido")
+	// Validar ID
+	if err := validation.ValidateID(id, "producto"); err != nil {
+		return nil, err
 	}
-	return s.productRepo.GetByID(ctx, id)
+
+	// Buscar producto
+	product, err := s.productRepo.GetByID(ctx, id)
+	if err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil, errors.NewNotFoundError("Producto")
+		}
+		return nil, errors.NewInternalError("Error al obtener producto", err.Error())
+	}
+
+	return product, nil
 }
 
 // GetAllProducts obtiene todos los productos
 func (s *productService) GetAllProducts(ctx context.Context) ([]*entities.Product, error) {
-	return s.productRepo.GetAll(ctx)
+	products, err := s.productRepo.GetAll(ctx)
+	if err != nil {
+		return nil, errors.NewInternalError("Error al obtener productos", err.Error())
+	}
+
+	return products, nil
 }
 
 // UpdateProduct actualiza un producto existente
 func (s *productService) UpdateProduct(ctx context.Context, product *entities.Product) error {
-	// Validaciones de negocio
-	if product.ID == 0 {
-		return errors.New("ID de producto inválido")
-	}
-	if product.Nombre == "" {
-		return errors.New("el nombre del producto es requerido")
-	}
-	if product.Precio <= 0 {
-		return errors.New("el precio debe ser mayor a 0")
-	}
-	if product.Stock < 0 {
-		return errors.New("el stock no puede ser negativo")
+	// Validar datos del producto para actualización
+	if validationErrors := validation.ValidateProductUpdate(product); validation.HasValidationErrors(validationErrors) {
+		// Retornar el primer error de validación
+		return validationErrors[0]
 	}
 
 	// Verificar que el producto existe
 	_, err := s.productRepo.GetByID(ctx, product.ID)
 	if err != nil {
-		return errors.New("producto no encontrado")
+		if err == gorm.ErrRecordNotFound {
+			return errors.NewNotFoundError("Producto")
+		}
+		return errors.NewInternalError("Error al verificar producto", err.Error())
 	}
 
-	return s.productRepo.Update(ctx, product)
+	// Actualizar producto
+	if err := s.productRepo.Update(ctx, product); err != nil {
+		return errors.NewInternalError("Error al actualizar producto", err.Error())
+	}
+
+	return nil
 }
 
 // DeleteProduct elimina un producto
 func (s *productService) DeleteProduct(ctx context.Context, id uint) error {
-	if id == 0 {
-		return errors.New("ID de producto inválido")
+	// Validar ID
+	if err := validation.ValidateID(id, "producto"); err != nil {
+		return err
 	}
 
 	// Verificar que el producto existe
 	_, err := s.productRepo.GetByID(ctx, id)
 	if err != nil {
-		return errors.New("producto no encontrado")
+		if err == gorm.ErrRecordNotFound {
+			return errors.NewNotFoundError("Producto")
+		}
+		return errors.NewInternalError("Error al verificar producto", err.Error())
 	}
 
-	return s.productRepo.Delete(ctx, id)
+	// Eliminar producto
+	if err := s.productRepo.Delete(ctx, id); err != nil {
+		return errors.NewInternalError("Error al eliminar producto", err.Error())
+	}
+
+	return nil
 }
 
 // SearchProductsByName busca productos por nombre
 func (s *productService) SearchProductsByName(ctx context.Context, name string) ([]*entities.Product, error) {
-	if name == "" {
-		return nil, errors.New("el nombre de búsqueda es requerido")
+	// Validar consulta de búsqueda
+	if err := validation.ValidateSearchQuery(name); err != nil {
+		return nil, err
 	}
-	return s.productRepo.GetByName(ctx, name)
+
+	// Buscar productos
+	products, err := s.productRepo.GetByName(ctx, name)
+	if err != nil {
+		return nil, errors.NewInternalError("Error al buscar productos", err.Error())
+	}
+
+	return products, nil
 }
