@@ -41,7 +41,7 @@ Este proyecto implementa **Clean Architecture** con las siguientes capas:
 
 - **Docker** y **Docker Compose**
 - **Go 1.21+** (para desarrollo local)
-- **MySQL 8.0+** (incluido en docker-compose)
+- **MySQL 8.0+** (servidor local en localhost)
 
 ## 🐳 Ejecución con Docker
 
@@ -51,36 +51,68 @@ git clone <repository-url>
 cd paynau-backend
 ```
 
-### 2. Configurar Variables de Entorno
-Crear archivo `.env` en la raíz del proyecto:
+### 2. Configurar MySQL Local
+Antes de ejecutar la API, asegúrate de tener MySQL ejecutándose en localhost:
+
+```bash
+# Instalar MySQL (Ubuntu/Debian)
+sudo apt update
+sudo apt install mysql-server
+
+# Iniciar MySQL
+sudo systemctl start mysql
+sudo systemctl enable mysql
+
+# Crear base de datos y usuario
+sudo mysql -u root -p
+```
+
+```sql
+-- Crear base de datos
+CREATE DATABASE paynaudb CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- Crear usuario
+CREATE USER 'paynauuser'@'localhost' IDENTIFIED BY 'asdf';
+
+-- Otorgar permisos
+GRANT ALL PRIVILEGES ON paynaudb.* TO 'paynauuser'@'localhost';
+FLUSH PRIVILEGES;
+
+-- Salir
+EXIT;
+```
+
+### 3. Configurar Variables de Entorno
+El archivo `.env` ya está configurado para usar MySQL local:
 
 ```env
-# Base de datos MySQL
-MYSQL_ROOT_PASSWORD=rootpassword
-MYSQL_DATABASE=paynaudb
+# Base de datos MySQL (localhost)
+MYSQL_ROOT_PASSWORD=asdf
 MYSQL_USER=paynauuser
 MYSQL_PASSWORD=asdf
-MYSQL_HOST=mysql
+MYSQL_HOST=localhost
 MYSQL_PORT=3306
+MYSQL_DATABASE=paynaudb
 MYSQL_CHARSET=utf8mb4
 MYSQL_PARSETIME=True
 MYSQL_LOC=Local
 
 # Servidor API
 HOST_PORT=8080
+HOST_PORT_DOCKER=8080
 
-# JWT Configuration
+# JWT Configuration (opcional - agregar si necesitas)
 JWT_SECRET=your-super-secret-jwt-key-change-in-production
 JWT_DURATION_MINUTES=60
 
-# Logging Configuration
+# Logging Configuration (opcional - agregar si necesitas)
 LOG_LEVEL=info
 ENVIRONMENT=production
 ```
 
-### 3. Ejecutar con Docker Compose
+### 4. Ejecutar con Docker Compose
 ```bash
-# Construir y ejecutar todos los servicios
+# Construir y ejecutar la API
 docker-compose up --build
 
 # Ejecutar en segundo plano
@@ -91,12 +123,9 @@ docker-compose logs -f api
 
 # Detener servicios
 docker-compose down
-
-# Detener y eliminar volúmenes (datos de BD)
-docker-compose down -v
 ```
 
-### 4. Verificar que la API está funcionando
+### 5. Verificar que la API está funcionando
 ```bash
 # Health check
 curl http://localhost:8080/health

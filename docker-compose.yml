@@ -1,27 +1,6 @@
 version: '3.3' # Versión del formato de docker-compose
 
 services:
-  db:
-    container_name: docker_mysql # Nombre del contenedor MySQL
-    build:
-      context: . # Contexto de build (directorio raíz del proyecto)
-      dockerfile: internal/db.Dockerfile # Dockerfile que construirá la imagen de MySQL
-    ports:
-      - "${MYSQL_PORT}:${MYSQL_PORT_DOCKER}" # Mapea el puerto del host al contenedor
-    env_file:
-      - .env # Archivo con variables de entorno (contraseñas, usuarios, puertos)
-    volumes:
-      - mysql_data:/var/lib/mysql # Volumen persistente para almacenar datos de MySQL
-    networks:
-      - default # Red por defecto, compartida con los demás servicios
-    restart: always # Reinicia automáticamente si el contenedor se detiene
-    # Configuración adicional del servidor MySQL
-    command: ["--innodb-fast-shutdown=0"]
-    healthcheck: # Comprobación de salud del servicio MySQL
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"] # Comprueba si MySQL responde
-      timeout: 20s # Tiempo máximo de espera en cada intento
-      retries: 10 # Número de intentos antes de marcarlo como unhealthy
-
   api:
     container_name: docker_function # Nombre del contenedor de la API
     build:
@@ -31,16 +10,7 @@ services:
       - "${HOST_PORT}:${HOST_PORT_DOCKER}" # Mapea el puerto de la API (host:contenedor)
     env_file:
       - .env # Archivo con variables de entorno
-    depends_on:
-      db:
-        condition: service_healthy # Espera a que MySQL esté healthy antes de iniciar la API
     volumes:
       - .:/api:cached # Monta el directorio actual en /api del contenedor (útil para desarrollo)
-    networks:
-      - default # Conecta a la misma red que MySQL para comunicarse
-
-networks:
-  default: # Red por defecto para comunicación entre servicios
-
-volumes:
-  mysql_data: # Volumen persistente donde se guardarán los datos de MySQL
+    network_mode: host # Permite acceso directo al localhost del host para conectar a MySQL local
+    restart: always # Reinicia automáticamente si el contenedor se detiene
