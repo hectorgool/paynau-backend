@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"time"
 
-	"paynau-backend/internal/application/repositories"
+	"paynau-backend/internal/application/services"
 	"paynau-backend/internal/domain/entities"
 
 	"github.com/gin-gonic/gin"
@@ -13,17 +13,27 @@ import (
 
 // ProductHandler maneja las peticiones HTTP para productos
 type ProductHandler struct {
-	productRepo repositories.ProductRepository
+	productService services.ProductService
 }
 
 // NewProductHandler crea una nueva instancia del handler
-func NewProductHandler(productRepo repositories.ProductRepository) *ProductHandler {
+func NewProductHandler(productService services.ProductService) *ProductHandler {
 	return &ProductHandler{
-		productRepo: productRepo,
+		productService: productService,
 	}
 }
 
 // CreateProduct crea un nuevo producto
+// @Summary Crear producto
+// @Description Crea un nuevo producto en el sistema
+// @Tags productos
+// @Accept json
+// @Produce json
+// @Param product body entities.Product true "Datos del producto"
+// @Success 201 {object} entities.Product
+// @Failure 400 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /api/v1/products [post]
 func (h *ProductHandler) CreateProduct(c *gin.Context) {
 	var product entities.Product
 	if err := c.ShouldBindJSON(&product); err != nil {
@@ -34,8 +44,8 @@ func (h *ProductHandler) CreateProduct(c *gin.Context) {
 	product.CreatedAt = time.Now()
 	product.UpdatedAt = time.Now()
 
-	if err := h.productRepo.Create(c.Request.Context(), &product); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Error al crear producto"})
+	if err := h.productService.CreateProduct(c.Request.Context(), &product); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
@@ -43,6 +53,15 @@ func (h *ProductHandler) CreateProduct(c *gin.Context) {
 }
 
 // GetProduct obtiene un producto por ID
+// @Summary Obtener producto
+// @Description Obtiene un producto por su ID
+// @Tags productos
+// @Produce json
+// @Param id path int true "ID del producto"
+// @Success 200 {object} entities.Product
+// @Failure 400 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Router /api/v1/products/{id} [get]
 func (h *ProductHandler) GetProduct(c *gin.Context) {
 	idStr := c.Param("id")
 	id, err := strconv.ParseUint(idStr, 10, 32)
@@ -51,9 +70,9 @@ func (h *ProductHandler) GetProduct(c *gin.Context) {
 		return
 	}
 
-	product, err := h.productRepo.GetByID(c.Request.Context(), uint(id))
+	product, err := h.productService.GetProductByID(c.Request.Context(), uint(id))
 	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Producto no encontrado"})
+		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 		return
 	}
 
@@ -61,10 +80,17 @@ func (h *ProductHandler) GetProduct(c *gin.Context) {
 }
 
 // GetAllProducts obtiene todos los productos
+// @Summary Listar productos
+// @Description Obtiene todos los productos disponibles
+// @Tags productos
+// @Produce json
+// @Success 200 {array} entities.Product
+// @Failure 500 {object} map[string]string
+// @Router /api/v1/products [get]
 func (h *ProductHandler) GetAllProducts(c *gin.Context) {
-	products, err := h.productRepo.GetAll(c.Request.Context())
+	products, err := h.productService.GetAllProducts(c.Request.Context())
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Error al obtener productos"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
 
@@ -72,6 +98,17 @@ func (h *ProductHandler) GetAllProducts(c *gin.Context) {
 }
 
 // UpdateProduct actualiza un producto
+// @Summary Actualizar producto
+// @Description Actualiza un producto existente
+// @Tags productos
+// @Accept json
+// @Produce json
+// @Param id path int true "ID del producto"
+// @Param product body entities.Product true "Datos actualizados del producto"
+// @Success 200 {object} entities.Product
+// @Failure 400 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Router /api/v1/products/{id} [put]
 func (h *ProductHandler) UpdateProduct(c *gin.Context) {
 	idStr := c.Param("id")
 	id, err := strconv.ParseUint(idStr, 10, 32)
@@ -89,8 +126,8 @@ func (h *ProductHandler) UpdateProduct(c *gin.Context) {
 	product.ID = uint(id)
 	product.UpdatedAt = time.Now()
 
-	if err := h.productRepo.Update(c.Request.Context(), &product); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Error al actualizar producto"})
+	if err := h.productService.UpdateProduct(c.Request.Context(), &product); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
@@ -98,6 +135,15 @@ func (h *ProductHandler) UpdateProduct(c *gin.Context) {
 }
 
 // DeleteProduct elimina un producto
+// @Summary Eliminar producto
+// @Description Elimina un producto del sistema
+// @Tags productos
+// @Produce json
+// @Param id path int true "ID del producto"
+// @Success 200 {object} map[string]string
+// @Failure 400 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Router /api/v1/products/{id} [delete]
 func (h *ProductHandler) DeleteProduct(c *gin.Context) {
 	idStr := c.Param("id")
 	id, err := strconv.ParseUint(idStr, 10, 32)
@@ -106,8 +152,8 @@ func (h *ProductHandler) DeleteProduct(c *gin.Context) {
 		return
 	}
 
-	if err := h.productRepo.Delete(c.Request.Context(), uint(id)); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Error al eliminar producto"})
+	if err := h.productService.DeleteProduct(c.Request.Context(), uint(id)); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
@@ -115,6 +161,15 @@ func (h *ProductHandler) DeleteProduct(c *gin.Context) {
 }
 
 // SearchProducts busca productos por nombre
+// @Summary Buscar productos
+// @Description Busca productos por nombre
+// @Tags productos
+// @Produce json
+// @Param name query string true "Nombre a buscar"
+// @Success 200 {array} entities.Product
+// @Failure 400 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /api/v1/products/search [get]
 func (h *ProductHandler) SearchProducts(c *gin.Context) {
 	name := c.Query("name")
 	if name == "" {
@@ -122,9 +177,9 @@ func (h *ProductHandler) SearchProducts(c *gin.Context) {
 		return
 	}
 
-	products, err := h.productRepo.GetByName(c.Request.Context(), name)
+	products, err := h.productService.SearchProductsByName(c.Request.Context(), name)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Error al buscar productos"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 

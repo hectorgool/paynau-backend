@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"time"
 
-	"paynau-backend/internal/application/repositories"
+	"paynau-backend/internal/application/services"
 	"paynau-backend/internal/domain/entities"
 
 	"github.com/gin-gonic/gin"
@@ -13,19 +13,27 @@ import (
 
 // OrderHandler maneja las peticiones HTTP para órdenes
 type OrderHandler struct {
-	orderRepo   repositories.OrderRepository
-	productRepo repositories.ProductRepository
+	orderService services.OrderService
 }
 
 // NewOrderHandler crea una nueva instancia del handler
-func NewOrderHandler(orderRepo repositories.OrderRepository, productRepo repositories.ProductRepository) *OrderHandler {
+func NewOrderHandler(orderService services.OrderService) *OrderHandler {
 	return &OrderHandler{
-		orderRepo:   orderRepo,
-		productRepo: productRepo,
+		orderService: orderService,
 	}
 }
 
 // CreateOrder crea una nueva orden
+// @Summary Crear orden
+// @Description Crea una nueva orden verificando stock y descontando inventario de forma segura
+// @Tags ordenes
+// @Accept json
+// @Produce json
+// @Param order body entities.Order true "Datos de la orden"
+// @Success 201 {object} entities.Order
+// @Failure 400 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /api/v1/orders [post]
 func (h *OrderHandler) CreateOrder(c *gin.Context) {
 	var order entities.Order
 	if err := c.ShouldBindJSON(&order); err != nil {
@@ -33,34 +41,8 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 		return
 	}
 
-	// Verificar que el producto existe
-	product, err := h.productRepo.GetByID(c.Request.Context(), order.IDProducto)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Producto no encontrado"})
-		return
-	}
-
-	// Verificar stock disponible
-	if product.Stock < order.Cantidad {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Stock insuficiente"})
-		return
-	}
-
-	// Calcular total
-	order.Total = product.Precio * float64(order.Cantidad)
-	order.Fecha = time.Now()
-	order.CreatedAt = time.Now()
-	order.UpdatedAt = time.Now()
-
-	if err := h.orderRepo.Create(c.Request.Context(), &order); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Error al crear orden"})
-		return
-	}
-
-	// Actualizar stock del producto
-	newStock := product.Stock - order.Cantidad
-	if err := h.productRepo.UpdateStock(c.Request.Context(), product.ID, newStock); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Error al actualizar stock"})
+	if err := h.orderService.CreateOrder(c.Request.Context(), &order); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
@@ -68,6 +50,15 @@ func (h *OrderHandler) CreateOrder(c *gin.Context) {
 }
 
 // GetOrder obtiene una orden por ID
+// @Summary Obtener orden
+// @Description Obtiene una orden por su ID
+// @Tags ordenes
+// @Produce json
+// @Param id path int true "ID de la orden"
+// @Success 200 {object} entities.Order
+// @Failure 400 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Router /api/v1/orders/{id} [get]
 func (h *OrderHandler) GetOrder(c *gin.Context) {
 	idStr := c.Param("id")
 	id, err := strconv.ParseUint(idStr, 10, 32)
@@ -76,9 +67,9 @@ func (h *OrderHandler) GetOrder(c *gin.Context) {
 		return
 	}
 
-	order, err := h.orderRepo.GetByID(c.Request.Context(), uint(id))
+	order, err := h.orderService.GetOrderByID(c.Request.Context(), uint(id))
 	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Orden no encontrada"})
+		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 		return
 	}
 
@@ -86,10 +77,17 @@ func (h *OrderHandler) GetOrder(c *gin.Context) {
 }
 
 // GetAllOrders obtiene todas las órdenes
+// @Summary Listar órdenes
+// @Description Obtiene todas las órdenes del sistema
+// @Tags ordenes
+// @Produce json
+// @Success 200 {array} entities.Order
+// @Failure 500 {object} map[string]string
+// @Router /api/v1/orders [get]
 func (h *OrderHandler) GetAllOrders(c *gin.Context) {
-	orders, err := h.orderRepo.GetAll(c.Request.Context())
+	orders, err := h.orderService.GetAllOrders(c.Request.Context())
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Error al obtener órdenes"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
 
@@ -97,6 +95,15 @@ func (h *OrderHandler) GetAllOrders(c *gin.Context) {
 }
 
 // GetOrdersByProduct obtiene órdenes por ID de producto
+// @Summary Órdenes por producto
+// @Description Obtiene todas las órdenes de un producto específico
+// @Tags ordenes
+// @Produce json
+// @Param productId path int true "ID del producto"
+// @Success 200 {array} entities.Order
+// @Failure 400 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /api/v1/orders/product/{productId} [get]
 func (h *OrderHandler) GetOrdersByProduct(c *gin.Context) {
 	productIDStr := c.Param("productId")
 	productID, err := strconv.ParseUint(productIDStr, 10, 32)
@@ -105,9 +112,9 @@ func (h *OrderHandler) GetOrdersByProduct(c *gin.Context) {
 		return
 	}
 
-	orders, err := h.orderRepo.GetByProductID(c.Request.Context(), uint(productID))
+	orders, err := h.orderService.GetOrdersByProductID(c.Request.Context(), uint(productID))
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Error al obtener órdenes"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
@@ -115,6 +122,16 @@ func (h *OrderHandler) GetOrdersByProduct(c *gin.Context) {
 }
 
 // GetOrdersByDateRange obtiene órdenes por rango de fechas
+// @Summary Órdenes por rango de fechas
+// @Description Obtiene órdenes filtradas por rango de fechas
+// @Tags ordenes
+// @Produce json
+// @Param start_date query string true "Fecha de inicio (formato: 2006-01-02)"
+// @Param end_date query string true "Fecha de fin (formato: 2006-01-02)"
+// @Success 200 {array} entities.Order
+// @Failure 400 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /api/v1/orders/date-range [get]
 func (h *OrderHandler) GetOrdersByDateRange(c *gin.Context) {
 	startDateStr := c.Query("start_date")
 	endDateStr := c.Query("end_date")
@@ -139,9 +156,9 @@ func (h *OrderHandler) GetOrdersByDateRange(c *gin.Context) {
 	// Ajustar end_date para incluir todo el día
 	endDate = endDate.Add(23*time.Hour + 59*time.Minute + 59*time.Second)
 
-	orders, err := h.orderRepo.GetByDateRange(c.Request.Context(), startDate, endDate)
+	orders, err := h.orderService.GetOrdersByDateRange(c.Request.Context(), startDate, endDate)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Error al obtener órdenes"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
@@ -149,6 +166,17 @@ func (h *OrderHandler) GetOrdersByDateRange(c *gin.Context) {
 }
 
 // UpdateOrder actualiza una orden
+// @Summary Actualizar orden
+// @Description Actualiza una orden existente con manejo seguro de stock
+// @Tags ordenes
+// @Accept json
+// @Produce json
+// @Param id path int true "ID de la orden"
+// @Param order body entities.Order true "Datos actualizados de la orden"
+// @Success 200 {object} entities.Order
+// @Failure 400 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Router /api/v1/orders/{id} [put]
 func (h *OrderHandler) UpdateOrder(c *gin.Context) {
 	idStr := c.Param("id")
 	id, err := strconv.ParseUint(idStr, 10, 32)
@@ -166,8 +194,8 @@ func (h *OrderHandler) UpdateOrder(c *gin.Context) {
 	order.ID = uint(id)
 	order.UpdatedAt = time.Now()
 
-	if err := h.orderRepo.Update(c.Request.Context(), &order); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Error al actualizar orden"})
+	if err := h.orderService.UpdateOrder(c.Request.Context(), &order); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
@@ -175,6 +203,15 @@ func (h *OrderHandler) UpdateOrder(c *gin.Context) {
 }
 
 // DeleteOrder elimina una orden
+// @Summary Eliminar orden
+// @Description Elimina una orden y restaura el stock del producto
+// @Tags ordenes
+// @Produce json
+// @Param id path int true "ID de la orden"
+// @Success 200 {object} map[string]string
+// @Failure 400 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Router /api/v1/orders/{id} [delete]
 func (h *OrderHandler) DeleteOrder(c *gin.Context) {
 	idStr := c.Param("id")
 	id, err := strconv.ParseUint(idStr, 10, 32)
@@ -183,8 +220,8 @@ func (h *OrderHandler) DeleteOrder(c *gin.Context) {
 		return
 	}
 
-	if err := h.orderRepo.Delete(c.Request.Context(), uint(id)); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Error al eliminar orden"})
+	if err := h.orderService.DeleteOrder(c.Request.Context(), uint(id)); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 

@@ -1,3 +1,19 @@
+// @title PayNau Backend API
+// @version 1.0
+// @description API REST para gestión de productos y órdenes con Clean Architecture
+// @termsOfService http://swagger.io/terms/
+
+// @contact.name API Support
+// @contact.url http://www.swagger.io/support
+// @contact.email support@swagger.io
+
+// @license.name MIT
+// @license.url https://opensource.org/licenses/MIT
+
+// @host localhost:8080
+// @BasePath /
+// @schemes http https
+
 package main
 
 import (
@@ -10,23 +26,32 @@ import (
 	"paynau-backend/internal/interfaces/http/routes"
 
 	"github.com/gin-gonic/gin"
+	"github.com/joho/godotenv"
+	swaggerFiles "github.com/swaggo/files"
+	ginSwagger "github.com/swaggo/gin-swagger"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
+
+	_ "paynau-backend/docs" // Importar documentación generada por swag
 )
 
 func main() {
-	// Configurar base de datos (comentado para no implementar conexión real)
-	// db := setupDatabase()
+	// Cargar variables de entorno
+	if err := godotenv.Load(); err != nil {
+		log.Println("No se encontró archivo .env, usando variables de entorno del sistema")
+	}
 
-	// Para propósitos de demostración, crear una instancia mock de GORM
-	// En un entorno real, aquí se configuraría la conexión a la base de datos
-	db := setupMockDatabase()
+	// Configurar base de datos
+	db := setupDatabase()
 
 	// Crear contenedor de dependencias
 	container := container.NewContainer(db)
 
 	// Crear router Gin
 	router := gin.Default()
+
+	// Configurar Swagger
+	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 
 	// Configurar rutas
 	routes.SetupRoutes(router, container.ProductHandler, container.OrderHandler)
@@ -49,6 +74,7 @@ func main() {
 	log.Println("Endpoints disponibles:")
 	log.Println("  GET    /health")
 	log.Println("  GET    /hola")
+	log.Println("  GET    /swagger/index.html - Documentación Swagger")
 	log.Println("  POST   /api/v1/products")
 	log.Println("  GET    /api/v1/products")
 	log.Println("  GET    /api/v1/products/:id")
@@ -70,52 +96,65 @@ func main() {
 	}
 }
 
-// setupMockDatabase crea una instancia mock de GORM para demostración
-// En un entorno real, esta función se reemplazaría por setupDatabase()
-func setupMockDatabase() *gorm.DB {
-	// Crear una conexión mock usando SQLite en memoria para demostración
-	// En producción, usar MySQL como está configurado en go.mod
-	db, err := gorm.Open(mysql.New(mysql.Config{
-		DSN:                       "user:pass@tcp(127.0.0.1:3306)/dbname?charset=utf8mb4&parseTime=True&loc=Local",
-		DefaultStringSize:         256,
-		DisableDatetimePrecision:  true,
-		DontSupportRenameIndex:    true,
-		DontSupportRenameColumn:   true,
-		SkipInitializeWithVersion: false,
-	}), &gorm.Config{
-		// Configurar para no hacer conexión real
-		DisableForeignKeyConstraintWhenMigrating: true,
-	})
+// setupDatabase configura la conexión a MySQL usando variables de entorno
+func setupDatabase() *gorm.DB {
+	// Obtener configuración de base de datos desde variables de entorno
+	user := os.Getenv("MYSQL_USER")
+	password := os.Getenv("MYSQL_PASSWORD")
+	host := os.Getenv("MYSQL_HOST")
+	port := os.Getenv("MYSQL_PORT")
+	database := os.Getenv("MYSQL_DATABASE")
+	charset := os.Getenv("MYSQL_CHARSET")
+	parseTime := os.Getenv("MYSQL_PARSETIME")
+	loc := os.Getenv("MYSQL_LOC")
 
-	if err != nil {
-		log.Println("Nota: No se pudo conectar a MySQL (esperado en demo sin BD)")
-		log.Println("La estructura está lista para conectar a una base de datos real")
-		// Retornar nil para demostración - en producción esto causaría panic
-		return nil
+	// Valores por defecto si no están definidas las variables
+	if user == "" {
+		user = "paynauuser"
 	}
+	if password == "" {
+		password = "asdf"
+	}
+	if host == "" {
+		host = "localhost"
+	}
+	if port == "" {
+		port = "3306"
+	}
+	if database == "" {
+		database = "paynaudb"
+	}
+	if charset == "" {
+		charset = "utf8mb4"
+	}
+	if parseTime == "" {
+		parseTime = "True"
+	}
+	if loc == "" {
+		loc = "Local"
+	}
+
+	// Construir DSN
+	dsn := fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?charset=%s&parseTime=%s&loc=%s",
+		user, password, host, port, database, charset, parseTime, loc)
+
+	log.Printf("Conectando a base de datos: %s@%s:%s/%s", user, host, port, database)
+
+	// Conectar a la base de datos
+	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{})
+	if err != nil {
+		log.Fatal("Error conectando a la base de datos:", err)
+	}
+
+	log.Println("Conexión a base de datos establecida exitosamente")
 
 	// Auto-migrar las tablas
+	log.Println("Ejecutando migraciones...")
 	err = db.AutoMigrate(&entities.Product{}, &entities.Order{})
 	if err != nil {
-		log.Printf("Error en auto-migración: %v", err)
+		log.Fatal("Error en auto-migración:", err)
 	}
 
+	log.Println("Migraciones completadas exitosamente")
 	return db
 }
-
-// setupDatabase configuraría la conexión real a MySQL
-// func setupDatabase() *gorm.DB {
-//     dsn := "user:password@tcp(localhost:3306)/paynau_db?charset=utf8mb4&parseTime=True&loc=Local"
-//     db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{})
-//     if err != nil {
-//         log.Fatal("Error conectando a la base de datos:", err)
-//     }
-//
-//     // Auto-migrar las tablas
-//     err = db.AutoMigrate(&entities.Product{}, &entities.Order{})
-//     if err != nil {
-//         log.Fatal("Error en auto-migración:", err)
-//     }
-//
-//     return db
-// }

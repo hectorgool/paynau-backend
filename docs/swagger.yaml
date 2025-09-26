@@ -1,0 +1,439 @@
+basePath: /
+definitions:
+  entities.Order:
+    type: object
+  entities.Product:
+    type: object
+host: localhost:8080
+info:
+  contact:
+    email: support@swagger.io
+    name: API Support
+    url: http://www.swagger.io/support
+  description: API REST para gestión de productos y órdenes con Clean Architecture
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+  termsOfService: http://swagger.io/terms/
+  title: PayNau Backend API
+  version: "1.0"
+paths:
+  /api/v1/orders:
+    get:
+      description: Obtiene todas las órdenes del sistema
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/entities.Order'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Listar órdenes
+      tags:
+      - ordenes
+    post:
+      consumes:
+      - application/json
+      description: Crea una nueva orden verificando stock y descontando inventario
+        de forma segura
+      parameters:
+      - description: Datos de la orden
+        in: body
+        name: order
+        required: true
+        schema:
+          $ref: '#/definitions/entities.Order'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/entities.Order'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Crear orden
+      tags:
+      - ordenes
+  /api/v1/orders/{id}:
+    delete:
+      description: Elimina una orden y restaura el stock del producto
+      parameters:
+      - description: ID de la orden
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Eliminar orden
+      tags:
+      - ordenes
+    get:
+      description: Obtiene una orden por su ID
+      parameters:
+      - description: ID de la orden
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/entities.Order'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Obtener orden
+      tags:
+      - ordenes
+    put:
+      consumes:
+      - application/json
+      description: Actualiza una orden existente con manejo seguro de stock
+      parameters:
+      - description: ID de la orden
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Datos actualizados de la orden
+        in: body
+        name: order
+        required: true
+        schema:
+          $ref: '#/definitions/entities.Order'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/entities.Order'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Actualizar orden
+      tags:
+      - ordenes
+  /api/v1/orders/date-range:
+    get:
+      description: Obtiene órdenes filtradas por rango de fechas
+      parameters:
+      - description: 'Fecha de inicio (formato: 2006-01-02)'
+        in: query
+        name: start_date
+        required: true
+        type: string
+      - description: 'Fecha de fin (formato: 2006-01-02)'
+        in: query
+        name: end_date
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/entities.Order'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Órdenes por rango de fechas
+      tags:
+      - ordenes
+  /api/v1/orders/product/{productId}:
+    get:
+      description: Obtiene todas las órdenes de un producto específico
+      parameters:
+      - description: ID del producto
+        in: path
+        name: productId
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/entities.Order'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Órdenes por producto
+      tags:
+      - ordenes
+  /api/v1/products:
+    get:
+      description: Obtiene todos los productos disponibles
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/entities.Product'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Listar productos
+      tags:
+      - productos
+    post:
+      consumes:
+      - application/json
+      description: Crea un nuevo producto en el sistema
+      parameters:
+      - description: Datos del producto
+        in: body
+        name: product
+        required: true
+        schema:
+          $ref: '#/definitions/entities.Product'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/entities.Product'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Crear producto
+      tags:
+      - productos
+  /api/v1/products/{id}:
+    delete:
+      description: Elimina un producto del sistema
+      parameters:
+      - description: ID del producto
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Eliminar producto
+      tags:
+      - productos
+    get:
+      description: Obtiene un producto por su ID
+      parameters:
+      - description: ID del producto
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/entities.Product'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Obtener producto
+      tags:
+      - productos
+    put:
+      consumes:
+      - application/json
+      description: Actualiza un producto existente
+      parameters:
+      - description: ID del producto
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Datos actualizados del producto
+        in: body
+        name: product
+        required: true
+        schema:
+          $ref: '#/definitions/entities.Product'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/entities.Product'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Actualizar producto
+      tags:
+      - productos
+  /api/v1/products/search:
+    get:
+      description: Busca productos por nombre
+      parameters:
+      - description: Nombre a buscar
+        in: query
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/entities.Product'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Buscar productos
+      tags:
+      - productos
+schemes:
+- http
+- https
+swagger: "2.0"

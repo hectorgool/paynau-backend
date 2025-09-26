@@ -1,6 +1,6 @@
 # PayNau Backend - Clean Architecture
 
-Este proyecto implementa una API REST en Go siguiendo los principios de Clean Architecture con las capas: domain, application, infrastructure e interfaces.
+Este proyecto implementa una API REST en Go siguiendo los principios de Clean Architecture con las capas: domain, application, infrastructure e interfaces. Incluye manejo seguro de inventario con transacciones, documentación Swagger y soporte completo para Docker.
 
 ## Estructura del Proyecto
 
@@ -15,9 +15,12 @@ paynau-backend/
 │   │       ├── product.go          # Modelo Product
 │   │       └── order.go            # Modelo Order
 │   ├── application/
-│   │   └── repositories/           # Interfaces de repositorios
-│   │       ├── product_repository.go
-│   │       └── order_repository.go
+│   │   ├── repositories/           # Interfaces de repositorios
+│   │   │   ├── product_repository.go
+│   │   │   └── order_repository.go
+│   │   └── services/               # Servicios de aplicación (lógica de negocio)
+│   │       ├── product_service.go
+│   │       └── order_service.go
 │   ├── infrastructure/
 │   │   ├── repositories/           # Implementaciones GORM
 │   │   │   ├── gorm_product_repository.go
@@ -31,6 +34,9 @@ paynau-backend/
 │           │   └── order_handler.go
 │           └── routes/             # Configuración de rutas
 │               └── routes.go
+├── docs/                           # Documentación Swagger generada
+├── docker-compose.yml              # Configuración Docker Compose
+├── .env                           # Variables de entorno
 ├── go.mod
 ├── go.sum
 └── README.md
@@ -128,33 +134,213 @@ curl "http://localhost:8080/api/v1/products/search?name=laptop"
 - **Go 1.23**: Lenguaje de programación
 - **Gin**: Framework web HTTP
 - **GORM**: ORM para Go
-- **MySQL**: Base de datos (configurada pero no implementada la conexión)
+- **MySQL**: Base de datos relacional
+- **Docker & Docker Compose**: Containerización y orquestación
+- **Swagger/OpenAPI**: Documentación de API
+- **Air**: Hot reload para desarrollo
+
+## Nuevas Características Implementadas
+
+### 🔒 Manejo Seguro de Inventario
+- **Transacciones ACID**: Uso de transacciones de base de datos para operaciones críticas
+- **Bloqueo Optimista**: `SELECT ... FOR UPDATE` para prevenir condiciones de carrera
+- **Prevención de Overselling**: Verificación atómica de stock antes de crear órdenes
+- **Rollback Automático**: Reversión automática en caso de errores
+
+### 🏗️ Servicios de Aplicación
+- **Separación de Responsabilidades**: Lógica de negocio separada de controladores HTTP
+- **Validaciones de Negocio**: Validaciones centralizadas en la capa de servicios
+- **Manejo de Errores**: Errores descriptivos y contextuales
+- **Independencia de Infraestructura**: Servicios desacoplados de detalles técnicos
+
+### 📚 Documentación Swagger
+- **Documentación Automática**: Generada automáticamente desde anotaciones en código
+- **Interfaz Interactiva**: Swagger UI disponible en `/swagger/index.html`
+- **Esquemas Completos**: Documentación completa de requests y responses
+- **Ejemplos de Uso**: Ejemplos integrados para cada endpoint
 
 ## Configuración
 
-### Variables de Entorno
-- `HOST_PORT`: Puerto del servidor (default: 8080)
+### Variables de Entorno (.env)
+```env
+# Base de datos MySQL
+MYSQL_ROOT_PASSWORD=asdf
+MYSQL_USER=paynauuser
+MYSQL_PASSWORD=asdf
+MYSQL_HOST=db
+MYSQL_PORT=3306
+MYSQL_PORT_DOCKER=3306
+MYSQL_DATABASE=paynaudb
+MYSQL_CHARSET=utf8mb4
+MYSQL_PARSETIME=True
+MYSQL_LOC=Local
 
-### Base de Datos
-El proyecto está configurado para usar MySQL con GORM, pero la conexión no está implementada según los requerimientos. Para conectar a una base de datos real:
+# Servidor API
+HOST_PORT=8080
+HOST_PORT_DOCKER=8080
+```
 
-1. Descomenta y configura la función `setupDatabase()` en `cmd/api/main.go`
-2. Configura las credenciales de MySQL
-3. Ejecuta las migraciones automáticas
+## Ejecución con Docker Compose (Recomendado)
 
-## Ejecución
+### Prerrequisitos
+- Docker
+- Docker Compose
+
+### Pasos para ejecutar
+
+1. **Clonar el repositorio**
+```bash
+git clone <repository-url>
+cd paynau-backend
+```
+
+2. **Verificar archivo .env**
+```bash
+# El archivo .env ya está configurado con los valores correctos
+cat .env
+```
+
+3. **Construir y ejecutar los servicios**
+```bash
+# Construir e iniciar todos los servicios
+docker-compose up --build
+
+# O ejecutar en segundo plano
+docker-compose up --build -d
+```
+
+4. **Verificar que los servicios estén funcionando**
+```bash
+# Ver logs de la API
+docker-compose logs api
+
+# Ver logs de MySQL
+docker-compose logs db
+
+# Ver estado de los servicios
+docker-compose ps
+```
+
+5. **Acceder a la aplicación**
+- **API**: http://localhost:8080
+- **Swagger UI**: http://localhost:8080/swagger/index.html
+- **Health Check**: http://localhost:8080/health
+- **Endpoint de prueba**: http://localhost:8080/hola
+
+### Comandos útiles de Docker Compose
 
 ```bash
-# Instalar dependencias
-go mod tidy
+# Detener servicios
+docker-compose down
 
-# Ejecutar la aplicación
-go run cmd/api/main.go
+# Detener y eliminar volúmenes (¡CUIDADO: elimina datos de BD!)
+docker-compose down -v
 
-# O compilar y ejecutar
-go build -o bin/api cmd/api/main.go
-./bin/api
+# Reconstruir solo la API
+docker-compose build api
+
+# Ver logs en tiempo real
+docker-compose logs -f api
+
+# Ejecutar comandos dentro del contenedor de la API
+docker-compose exec api sh
+
+# Reiniciar un servicio específico
+docker-compose restart api
 ```
+
+## Ejecución Local (Sin Docker)
+
+### Prerrequisitos
+- Go 1.23+
+- MySQL 8.0+
+- Swag CLI: `go install github.com/swaggo/swag/cmd/swag@latest`
+
+### Pasos
+
+1. **Configurar MySQL local**
+```sql
+CREATE DATABASE paynaudb;
+CREATE USER 'paynauuser'@'localhost' IDENTIFIED BY 'asdf';
+GRANT ALL PRIVILEGES ON paynaudb.* TO 'paynauuser'@'localhost';
+FLUSH PRIVILEGES;
+```
+
+2. **Actualizar variables de entorno**
+```bash
+# Cambiar MYSQL_HOST en .env
+MYSQL_HOST=localhost
+```
+
+3. **Instalar dependencias y generar documentación**
+```bash
+go mod tidy
+swag init -g cmd/api/main.go
+```
+
+4. **Ejecutar la aplicación**
+```bash
+go run cmd/api/main.go
+```
+
+## Desarrollo
+
+### Hot Reload con Air
+El proyecto incluye configuración para hot reload usando Air:
+
+```bash
+# Instalar Air
+go install github.com/air-verse/air@latest
+
+# Ejecutar con hot reload
+air
+```
+
+### Regenerar Documentación Swagger
+```bash
+swag init -g cmd/api/main.go
+```
+
+### Estructura de Base de Datos
+Las tablas se crean automáticamente mediante migraciones de GORM:
+
+- **products**: Almacena información de productos
+- **orders**: Almacena órdenes con referencia a productos
+
+## Pruebas de la API
+
+### Usando curl
+
+```bash
+# Crear un producto
+curl -X POST http://localhost:8080/api/v1/products \
+  -H "Content-Type: application/json" \
+  -d '{
+    "nombre": "Laptop Gaming",
+    "descripcion": "Laptop para gaming de alta gama",
+    "precio": 1500.00,
+    "stock": 10
+  }'
+
+# Crear una orden (verifica stock automáticamente)
+curl -X POST http://localhost:8080/api/v1/orders \
+  -H "Content-Type: application/json" \
+  -d '{
+    "id_producto": 1,
+    "cantidad": 2
+  }'
+
+# Listar productos
+curl http://localhost:8080/api/v1/products
+
+# Verificar stock actualizado
+curl http://localhost:8080/api/v1/products/1
+```
+
+### Usando Swagger UI
+1. Abrir http://localhost:8080/swagger/index.html
+2. Explorar y probar todos los endpoints interactivamente
+3. Ver esquemas de datos y ejemplos
 
 ## Características de Clean Architecture
 
