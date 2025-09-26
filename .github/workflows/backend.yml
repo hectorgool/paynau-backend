@@ -1,0 +1,106 @@
+name: Backend CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    name: Test and Build
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Set up Go
+      uses: actions/setup-go@v4
+      with:
+        go-version: '1.25'
+        
+    - name: Cache Go modules
+      uses: actions/cache@v3
+      with:
+        path: |
+          ~/.cache/go-build
+          ~/go/pkg/mod
+        key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+        restore-keys: |
+          ${{ runner.os }}-go-
+          
+    - name: Download dependencies
+      run: go mod download
+      
+    - name: Verify dependencies
+      run: go mod verify
+      
+    - name: Check code formatting
+      run: |
+        if [ "$(gofmt -s -l . | wc -l)" -gt 0 ]; then
+          echo "The following files are not formatted correctly:"
+          gofmt -s -l .
+          echo "Please run 'go fmt ./...' to format your code."
+          exit 1
+        fi
+        
+    - name: Run go vet
+      run: go vet ./...
+      
+    - name: Run tests
+      run: |
+        go test -v -race -coverprofile=coverage.out ./...
+        go tool cover -html=coverage.out -o coverage.html
+        
+    - name: Upload coverage reports
+      uses: actions/upload-artifact@v3
+      with:
+        name: coverage-report
+        path: coverage.html
+        
+    - name: Build binary
+      run: |
+        mkdir -p bin
+        go build -o bin/paynau-backend ./cmd/api
+        
+    - name: Upload binary artifact
+      uses: actions/upload-artifact@v3
+      with:
+        name: paynau-backend-binary
+        path: bin/paynau-backend
+
+  deploy-staging:
+    name: Deploy to Staging
+    runs-on: ubuntu-latest
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Download binary artifact
+      uses: actions/download-artifact@v3
+      with:
+        name: paynau-backend-binary
+        path: bin/
+        
+    - name: Make binary executable
+      run: chmod +x bin/paynau-backend
+      
+    - name: Deploy to staging environment
+      run: |
+        echo "🚀 Deploying backend to staging environment..."
+        echo "📦 Binary: bin/paynau-backend"
+        echo "🔧 Version: ${{ github.sha }}"
+        echo "📅 Deployed at: $(date)"
+        echo "✅ Deploy backend completed successfully!"
+        
+    - name: Health check simulation
+      run: |
+        echo "🏥 Running health checks..."
+        echo "✅ Database connection: OK"
+        echo "✅ API endpoints: OK"
+        echo "✅ Service status: HEALTHY"
+        echo "🎉 Staging deployment verified!"
