@@ -24,7 +24,9 @@ import (
 	"paynau-backend/internal/domain/entities"
 	"paynau-backend/internal/infrastructure/container"
 	"paynau-backend/internal/interfaces/http/routes"
+	"time"
 
+	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
 	swaggerFiles "github.com/swaggo/files"
@@ -52,6 +54,16 @@ func main() {
 
 	// Crear router Gin
 	router := gin.Default()
+
+	// Configurar CORS para frontend (Next.js)
+	router.Use(cors.New(cors.Config{
+		AllowOrigins:     []string{"http://localhost:3000", "http://localhost:3001", "https://your-frontend-domain.com"},
+		AllowMethods:     []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
+		AllowHeaders:     []string{"Origin", "Content-Type", "Accept", "Authorization", "X-JWT-Token"},
+		ExposeHeaders:    []string{"X-JWT-Token"},
+		AllowCredentials: true,
+		MaxAge:           12 * time.Hour,
+	}))
 
 	// Configurar middleware global
 	router.Use(container.JWTMiddleware.LoggingMiddleware())

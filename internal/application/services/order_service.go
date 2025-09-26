@@ -43,10 +43,37 @@ func NewOrderService(orderRepo repositories.OrderRepository, productRepo reposit
 func (s *orderService) CreateOrder(ctx context.Context, order *entities.Order) error {
 	// Validaciones de negocio
 	if order.IDProducto == 0 {
-		return errors.New("ID de producto es requerido")
+		return errors.New("ID del producto es requerido")
 	}
 	if order.Cantidad <= 0 {
-		return errors.New("la cantidad debe ser mayor a 0")
+		return errors.New("cantidad debe ser mayor a 0")
+	}
+
+	// Si no hay DB (testing), usar repositorios directamente
+	if s.db == nil {
+		// Verificar que el producto existe
+		product, err := s.productRepo.GetByID(ctx, order.IDProducto)
+		if err != nil {
+			return errors.New("Producto no encontrado")
+		}
+
+		// Verificar stock disponible
+		if product.Stock < order.Cantidad {
+			return fmt.Errorf("stock insuficiente. Disponible: %d, Solicitado: %d", product.Stock, order.Cantidad)
+		}
+
+		// Calcular total y establecer fecha
+		order.Total = product.Precio * float64(order.Cantidad)
+		order.Fecha = time.Now()
+
+		// Crear la orden
+		if err := s.orderRepo.Create(ctx, order); err != nil {
+			return err
+		}
+
+		// Actualizar stock del producto
+		newStock := product.Stock - order.Cantidad
+		return s.productRepo.UpdateStock(ctx, order.IDProducto, newStock)
 	}
 
 	// Usar transacción para garantizar consistencia
