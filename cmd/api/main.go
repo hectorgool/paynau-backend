@@ -45,10 +45,17 @@ func main() {
 	db := setupDatabase()
 
 	// Crear contenedor de dependencias
-	container := container.NewContainer(db)
+	container, err := container.NewContainer(db)
+	if err != nil {
+		log.Fatal("Error creando contenedor de dependencias:", err)
+	}
 
 	// Crear router Gin
 	router := gin.Default()
+
+	// Configurar middleware global
+	router.Use(container.JWTMiddleware.LoggingMiddleware())
+	router.Use(container.JWTMiddleware.RequireJWT())
 
 	// Configurar Swagger
 	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
@@ -90,7 +97,7 @@ func main() {
 	log.Println("  GET    /api/v1/orders/date-range?start_date=...&end_date=...")
 
 	// Ejecutar servidor en 0.0.0.0:PORT
-	err := router.Run(fmt.Sprintf("0.0.0.0:%s", port))
+	err = router.Run(fmt.Sprintf("0.0.0.0:%s", port))
 	if err != nil {
 		panic(err)
 	}
